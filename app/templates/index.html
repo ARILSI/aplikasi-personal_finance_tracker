@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h5 class="card-title">Total Saldo</h5>
+                <p class="card-text h2">Rp {{ "{:,.2f}".format(total_balance) }}</p>
+                <button class="btn btn-sm btn-light" data-toggle="modal" data-target="#walletModal">Lihat Dompet</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h5 class="card-title">Pemasukan Bulan Ini ↑</h5>
+                <p class="card-text h2">Rp {{ "{:,.2f}".format(monthly_income) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <h5 class="card-title">Pengeluaran Bulan Ini ↓</h5>
+                <p class="card-text h2">Rp {{ "{:,.2f}".format(monthly_expense) }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <button type="button" class="btn btn-success btn-block" data-toggle="modal" data-target="#transactionModal" onclick="document.getElementById('type').value='Pemasukan'">
+            Tambah Pemasukan
+        </button>
+    </div>
+    <div class="col-md-4">
+        <button type="button" class="btn btn-danger btn-block" data-toggle="modal" data-target="#transactionModal" onclick="document.getElementById('type').value='Pengeluaran'">
+            Tambah Pengeluaran
+        </button>
+    </div>
+    <div class="col-md-4">
+        <button type="button" class="btn btn-primary btn-block" data-toggle="modal" data-target="#budgetModal">
+            Atur Budget
+        </button>
+    </div>
+</div>
+
+{% if budget_alerts %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h4>🚨 Budget Alerts</h4>
+        {% for alert in budget_alerts %}
+            <div class="alert alert-{{ alert.status }}" role="alert">
+                <strong>{{ alert.category }}:</strong> {{ alert.message }} ({{ alert.percentage }}%)
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                Tren Bulanan
+            </div>
+            <div class="card-body text-center">
+                {% if monthly_trend_graph %}
+                    <img src="{{ monthly_trend_graph }}" class="img-fluid" alt="Monthly Trend Graph">
+                {% else %}
+                    <p>Tidak ada data untuk grafik tren bulanan.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                Pengeluaran per Kategori
+            </div>
+            <div class="card-body text-center">
+                {% if category_pie_chart %}
+                    <img src="{{ category_pie_chart }}" class="img-fluid" alt="Category Pie Chart">
+                {% else %}
+                    <p>Tidak ada data pengeluaran untuk Pie Chart.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                Transaksi Terbaru
+            </div>
+            <div class="card-body">
+                {% if latest_transactions %}
+                <ul class="list-group">
+                    {% for t in latest_transactions %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge badge-{{ 'success' if t.type == 'Pemasukan' else 'danger' }}">{{ t.type }}</span> 
+                            <strong>{{ t.category }}</strong> - {{ t.description }} ({{ t.wallet.name }})
+                        </div>
+                        
+                        <div class="text-right d-flex align-items-center">
+                            <div class="mr-3"> 
+                                <span class="font-weight-bold d-block text-{{ 'success' if t.type == 'Pemasukan' else 'danger' }}">
+                                    Rp {{ "{:,.2f}".format(t.amount) }}
+                                </span>
+                                <small class="text-muted">{{ t.date.strftime('%d %b %Y, %H:%M') }}</small>
+                            </div>
+                            
+                            <form method="POST" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan!');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <small>Hapus</small>
+                                </button>
+                            </form>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-center">Tidak ada transaksi yang tercatat.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="modal fade" id="transactionModal" tabindex="-1" role="dialog" aria-labelledby="transactionModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="transactionModalLabel">Catat Transaksi</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form method="POST" action="{{ url_for('main.index') }}">
+                    {{ form.hidden_tag() }}
+                    <div class="form-group">
+                        {{ form.type.label }}
+                        {{ form.type(class="form-control") }}
+                        {% for error in form.type.errors %}
+                        <span class="text-danger">[{{ error }}]</span>
+                        {% endfor %}
+                    </div>
+                    <div class="form-group">
+                        {{ form.amount.label }}
+                        {{ form.amount(class="form-control", placeholder="e.g., 50000") }}
+                        {% for error in form.amount.errors %}
+                        <span class="text-danger">[{{ error }}]</span>
+                        {% endfor %}
+                    </div>
+                    <div class="form-group">
+                        {{ form.description.label }}
+                        {{ form.description(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.category.label }}
+                        {{ form.category(class="form-control") }}
+                        {% for error in form.category.errors %}
+                        <span class="text-danger">[{{ error }}]</span>
+                        {% endfor %}
+                    </div>
+                    <div class="form-group">
+                        {{ form.wallet.label }}
+                        {{ form.wallet(class="form-control") }}
+                        {% for error in form.wallet.errors %}
+                        <span class="text-danger">[{{ error }}]</span>
+                        {% endfor %}
+                    </div>
+                    {{ form.submit(class="btn btn-primary btn-block") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="budgetModal" tabindex="-1" role="dialog" aria-labelledby="budgetModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="budgetModalLabel">Atur Budget Pengeluaran</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form method="POST" action="{{ url_for('main.index') }}">
+                    {{ budget_form.hidden_tag() }}
+                    <input type="hidden" name="budget_submit" value="1">
+                    <div class="form-group">
+                        {{ budget_form.category.label }}
+                        {{ budget_form.category(class="form-control", placeholder="Contoh: Makanan, Transportasi") }}
+                        {% for error in budget_form.category.errors %}
+                        <span class="text-danger">[{{ error }}]</span>
+                        {% endfor %}
+                    </div>
+                    <div class="form-group">
+                        {{ budget_form.limit_amount.label }}
+                        {{ budget_form.limit_amount(class="form-control", placeholder="Contoh: 1000000") }}
+                        {% for error in budget_form.limit_amount.errors %}
+                        <span class="text-danger">[{{ error }}]</span>
+                        {% endfor %}
+                    </div>
+                    {{ budget_form.submit(class="btn btn-primary btn-block") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="walletModal" tabindex="-1" role="dialog" aria-labelledby="walletModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="walletModalLabel">Multi-Wallet Saldo</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <h6>Daftar Dompet</h6>
+                <ul class="list-group mb-3">
+                    {% for name, balance in wallet_balances.items() %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            {{ name }}
+                            <span class="font-weight-bold">Rp {{ "{:,.2f}".format(balance) }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+
+                <h6>Tambah Dompet Baru</h6>
+                <form method="POST" action="{{ url_for('main.index') }}">
+                    {{ wallet_form.hidden_tag() }}
+                    <input type="hidden" name="wallet_submit" value="1"> <div class="form-group">
+                        {{ wallet_form.name.label }}
+                        {{ wallet_form.name(class="form-control") }}
+                    </div>
+                    <div class="form-group">
+                        {{ wallet_form.initial_balance.label }}
+                        {{ wallet_form.initial_balance(class="form-control") }}
+                    </div>
+                    {{ wallet_form.submit(class="btn btn-success btn-block") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

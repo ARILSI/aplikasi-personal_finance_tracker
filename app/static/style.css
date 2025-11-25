@@ -1,0 +1,22 @@
+/* Anda dapat menambahkan style CSS tambahan di sini, misalnya untuk mengatur card atau font */
+.card {
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0,0,0,.05);
+}
+.bg-success, .bg-primary, .bg-danger {
+    background-color: #28a745 !important; /* Hijau */
+}
+.bg-primary {
+    background-color: #007bff !important; /* Biru */
+}
+.bg-danger {
+    background-color: #dc3545 !important; /* Merah */
+}
+
+/* Penyesuaian untuk kartu agar lebih menyerupai gambar */
+.card-body h5, .card-body p {
+    margin-bottom: 0.5rem;
+}
+.card-text.h2 {
+    font-size: 1.8rem;
+}
